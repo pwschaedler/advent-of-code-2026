@@ -7,6 +7,7 @@ fn main() {
     let input = advent_of_code_2026::read_clipboard();
     eprintln!("Clipboard input:\n{input}");
     println!("{}", calculate_program_distance(&input));
+    println!("{}", calculate_max_distance(&input));
 }
 
 /// Calculate the distance a robot travels given a program.
@@ -27,6 +28,23 @@ fn calculate_program_distance(program: &str) -> u32 {
     res.0.cast_unsigned()
 }
 
+/// Rearrange a program to maximize distance traveled.
+fn rearrange_program(program: &str) -> String {
+    let priority: HashMap<_, _> = "rvbgyo"
+        .chars()
+        .enumerate()
+        .map(|(idx, val)| (val, idx))
+        .collect();
+    let mut program_chars = program.chars().collect::<Vec<_>>();
+    program_chars.sort_by_key(|c| priority.get(c).unwrap_or(&0));
+    program_chars.iter().collect()
+}
+
+/// Calculate the distance for a program rearranged to travel maximum distance.
+fn calculate_max_distance(program: &str) -> u32 {
+    calculate_program_distance(&rearrange_program(program))
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;
@@ -37,5 +55,13 @@ mod tests {
         assert_eq!(calculate_program_distance("roygbv"), 11);
         assert_eq!(calculate_program_distance("vbgyor"), 30);
         assert_eq!(calculate_program_distance("vvvvvv"), 35);
+    }
+
+    #[test]
+    fn test_part2_samples() {
+        assert_eq!(calculate_max_distance("rybryb"), 32);
+        assert_eq!(calculate_max_distance("vrvbvg"), 33);
+        assert_eq!(calculate_max_distance("groovyyoyo"), 55);
+        assert_eq!(calculate_max_distance("roygbvroygbvroygbv"), 103);
     }
 }
