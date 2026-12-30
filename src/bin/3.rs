@@ -22,13 +22,13 @@ impl Grid {
     /// side-length `len` is marked on the Grid.
     fn check_square_from(&self, row: usize, col: usize, len: usize) -> bool {
         let corners = [
-            self.get_by_point(row, col).unwrap_or(&Self::BLANK),
-            self.get_by_point(row, col + len).unwrap_or(&Self::BLANK),
-            self.get_by_point(row + len, col).unwrap_or(&Self::BLANK),
+            self.get_by_point(row, col).unwrap_or(Self::BLANK),
+            self.get_by_point(row, col + len).unwrap_or(Self::BLANK),
+            self.get_by_point(row + len, col).unwrap_or(Self::BLANK),
             self.get_by_point(row + len, col + len)
-                .unwrap_or(&Self::BLANK),
+                .unwrap_or(Self::BLANK),
         ];
-        corners.iter().all(|&elem| *elem == Self::MARK)
+        corners.into_iter().all(|elem| elem == Self::MARK)
     }
 
     /// Determine if Point `p` is valid in the Grid.
@@ -53,14 +53,14 @@ impl Grid {
     }
 
     /// Get an item from the Grid by row and column.
-    fn get_by_point(&self, row: usize, col: usize) -> Option<&u8> {
+    fn get_by_point(&self, row: usize, col: usize) -> Option<u8> {
         if row >= self.rows {
             return None;
         }
         if col >= self.cols {
             return None;
         }
-        self.data.get(self.cols * row + col)
+        self.data.get(self.cols * row + col).copied()
     }
 
     fn iter_fourth_quadrant_pairs(&self) -> FourthQuadrantIterator<'_> {
@@ -229,9 +229,9 @@ fn find_rotated_squares_in_grind(input: &str) -> u32 {
 
     for (start, end) in grid.iter_fourth_quadrant_pairs() {
         // Check values at start and end. If they're both marks, then we do the interesting part.
-        let start_value = grid.get_by_point(start.0, start.1).unwrap_or(&Grid::BLANK);
-        let end_value = grid.get_by_point(end.0, end.1).unwrap_or(&Grid::BLANK);
-        if start_value == &Grid::MARK && end_value == &Grid::MARK {
+        let start_value = grid.get_by_point(start.0, start.1).unwrap_or(Grid::BLANK);
+        let end_value = grid.get_by_point(end.0, end.1).unwrap_or(Grid::BLANK);
+        if start_value == Grid::MARK && end_value == Grid::MARK {
             // These are guaranteed to be non-negative because they're always in a positive
             // direction from start. The compiler doesn't know that but I do.
             let drow = end.0 - start.0;
@@ -255,11 +255,11 @@ fn find_rotated_squares_in_grind(input: &str) -> u32 {
 
             let value3 = grid
                 .get_by_point(corner3.0, corner3.1)
-                .unwrap_or(&Grid::BLANK);
+                .unwrap_or(Grid::BLANK);
             let value4 = grid
                 .get_by_point(corner4.0, corner4.1)
-                .unwrap_or(&Grid::BLANK);
-            if value3 == &Grid::MARK && value4 == &Grid::MARK {
+                .unwrap_or(Grid::BLANK);
+            if value3 == Grid::MARK && value4 == Grid::MARK {
                 // We found a square!
                 // This probably seems like overkill, but the point is that I want to track our
                 // found squares in a set, and the way I collect those points is in a BTreeSet,
