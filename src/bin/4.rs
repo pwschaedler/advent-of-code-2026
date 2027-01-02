@@ -132,7 +132,7 @@ fn main() {
     let input = advent_of_code_2026::read_clipboard();
     eprintln!("Clipboard input:\n{input}");
     println!("{}", count_printer_instructions(&input));
-    // println!("{}", count_printer_instructions(&input));
+    println!("{}", count_long_barcode_instructions(&input));
 }
 
 /// Count the total number of instructions to send to the printer for all barcodes.
@@ -142,6 +142,12 @@ fn count_printer_instructions(input: &str) -> usize {
         .map(Barcode)
         .map(|b| b.count_instructions())
         .sum()
+}
+
+/// Count the number of instructions if we consider the input as one long barcode.
+fn count_long_barcode_instructions(input: &str) -> usize {
+    let joined = input.replace(|c: char| c.is_ascii_whitespace(), "");
+    Barcode(&joined).count_instructions()
 }
 
 #[cfg(test)]
