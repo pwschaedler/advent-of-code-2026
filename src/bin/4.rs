@@ -1,6 +1,6 @@
 //! Day 4: Perilous Pier
 
-use std::{collections::HashSet, iter::zip, ops::Add};
+use std::{collections::HashSet, iter::zip};
 
 const UNKNOWN: u8 = b'?';
 
@@ -54,23 +54,62 @@ impl Barcode<'_> {
         // The trimmed parts of the string don't actually matter, because all we care about is the
         // pattern length, not the length of the entire barcode. And because the starting section
         // just makes us offset where the pattern begins, the length is unaffected.
+        //
+        // We also need to take cases where two letters are separated by a large gap but the pattern
+        // is relatively small. Initially I tried started by looking at patterns the size of the
+        // smallest gap, but that ended up being too big. For the most part, the pattern can start
+        // at the minimum of the number of unique colors.
+        //
+        // To prevent false positives, we also have to fill in knowledge that we learn along the
+        // way. The trimmed version below needs to be filled in as we know colors that need to be
+        // there. Since I'm already masking, what if these were actually bits that I could `or`
+        // together?
+        //
+        // Maybe instead of creating a repeated string and comparing, we assign each character a
+        // number based on its index in the repeat (e.g. match each character with 123123123...).
+        // Then we can check if all characters of the same number are the same.
         let trimmed = self.trim();
-        // This needs to be at least 2 so that the starting range is the first two characters.
-        let mut pattern_len = trimmed
-            .get(1..)
-            .unwrap_or("")
-            .find(|c| u8::try_from(c).unwrap_or(UNKNOWN) != UNKNOWN)
-            .unwrap_or(0)
-            .add(2);
+        let mut pattern_len = unique_colors;
         while pattern_len <= trimmed.len() {
             let range = trimmed.get(..pattern_len).unwrap_or("");
-            let repeated_range = Self::repeat_with_remainder(range, trimmed.len());
-            if Barcode(trimmed) == Barcode(&repeated_range) {
+
+            // Each color in the repeat pattern gets assigned an index. The original string then
+            // needs to backtrack and update that index map for any extra characters. Only then can
+            // we make a good comparison if the repeat pattern works.
+            let mut range_index: Vec<u8> = range.bytes().collect();
+            let safe = Self::check_repeats(trimmed, pattern_len, &mut range_index);
+            if safe {
                 return pattern_len;
             }
+
             pattern_len += 1;
         }
         pattern_len
+    }
+
+    /// Check if colors in a code conflict with other colors when a pattern is repeated.
+    ///
+    /// Maintain a mapping of where in a repeated pattern a certain color appears and check
+    /// individual colors to ensure a repeated pattern works over multiple repetitions.
+    #[allow(clippy::indexing_slicing)]
+    fn check_repeats(s: &str, len: usize, index: &mut [u8]) -> bool {
+        for (byte, position) in zip(s.bytes(), (0..len).cycle()) {
+            if index[position] == byte {
+                // Good, no issue.
+                continue;
+            } else if index[position] == UNKNOWN {
+                // We know the index value isn't UNKNOWN or it would've been caught by the first
+                // branch above.
+                index[position] = byte;
+            } else if byte == UNKNOWN {
+                // If current byte is UNKNOWN, doesn't matter what the index has.
+                continue;
+            } else {
+                // Index is already set and it's not this byte. Bad! Bail out now.
+                return false;
+            }
+        }
+        true
     }
 
     /// Count the unique colors in the Barcode. Ignore '?' characters to just get the number of
@@ -83,37 +122,11 @@ impl Barcode<'_> {
             .len()
     }
 
-    /// Repeat characters up to a certain length, possibly ending with a partial repeat at the end.
-    fn repeat_with_remainder(s: &str, len: usize) -> String {
-        let s_len = s.len();
-        let repeats = len / s_len + 1;
-        s.repeat(repeats).get(0..len).unwrap_or("").to_string()
-    }
-
     /// Trim unknown characters from the barcode.
     fn trim(&self) -> &str {
         self.0.trim_matches(char::from(UNKNOWN))
     }
 }
-
-impl PartialEq for Barcode<'_> {
-    fn eq(&self, other: &Self) -> bool {
-        if self.0.len() != other.0.len() {
-            return false;
-        }
-        for (self_c, other_c) in zip(self.0.bytes(), other.0.bytes()) {
-            if self_c == UNKNOWN || other_c == UNKNOWN {
-                continue;
-            }
-            if self_c != other_c {
-                return false;
-            }
-        }
-        true
-    }
-}
-
-impl Eq for Barcode<'_> {}
 
 fn main() {
     let input = advent_of_code_2026::read_clipboard();
@@ -143,6 +156,26 @@ mod tests {
         assert_eq!(Barcode("??bg?v??").count_instructions(), 4);
         assert_eq!(Barcode("??b?????").count_instructions(), 1);
         assert_eq!(Barcode("???").count_instructions(), 1);
+    }
+
+    #[test]
+    fn small_pattern_large_gap() {
+        assert_eq!(Barcode("??r??b").count_instructions(), 2);
+    }
+
+    #[test]
+    fn spread_pattern() {
+        assert_eq!(Barcode("r???g???b???r").count_instructions(), 3);
+    }
+
+    #[test]
+    fn spread_pattern2() {
+        assert_eq!(Barcode("r?g?r?b").count_instructions(), 5);
+    }
+
+    #[test]
+    fn spread_pattern3() {
+        assert_eq!(Barcode("r?????g?????r?????b").count_instructions(), 5);
     }
 
     #[test]
